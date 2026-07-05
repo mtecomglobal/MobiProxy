@@ -94,7 +94,8 @@ else
     touch web/frpc/dist/placeholder
     
     # Compile frpc natively (Go compiler on Android automatically generates PIE-compatible binaries)
-    go build -ldflags "-w -s" -o "$TUNNEL_DIR/frpc" ./cmd/frpc
+    # We include -checklinkname=0 to bypass stricter linkname checks in Go 1.23+ for Android
+    go build -ldflags "-checklinkname=0 -w -s" -o "$TUNNEL_DIR/frpc" ./cmd/frpc
     chmod +x "$TUNNEL_DIR/frpc"
     
     # Cleanup
