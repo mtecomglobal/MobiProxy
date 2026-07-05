@@ -11,6 +11,7 @@ import uvicorn
 from core.proxy_mgr import ProxyManager
 from core.network import NetworkController
 from core.watchdog import WatchdogDaemon
+from core.ip_history import IPHistoryManager
 
 # Setup logging
 logging.basicConfig(
@@ -46,8 +47,9 @@ PROJECT_ROOT = os.path.dirname(BASE_DIR)
 proxy_mgr = ProxyManager(PROJECT_ROOT)
 network_ctrl = NetworkController(config)
 watchdog = WatchdogDaemon(config, proxy_mgr, network_ctrl)
+ip_history = IPHistoryManager(PROJECT_ROOT)
 
-app = FastAPI(title="MobiProxy Agent", version="1.1.0")
+app = FastAPI(title="MobiProxy Agent", version="1.2.0")
 
 # Setup CORS
 app.add_middleware(
@@ -117,17 +119,22 @@ def get_status(api_key: str = Depends(verify_api_key)):
         
         uptime = int(time.time() - agent_start_time)
         
+        # Log to history if it's a valid IP and has changed
+        if ip and ip != "Disconnected":
+            ip_history.add_entry(ip, device.get("operator", "Unknown"), "System")
+            
         return {
             "status": "success",
             "proxy_active": is_active,
             "current_ip": ip or "Disconnected",
             "uptime_seconds": uptime,
             "device": device,
+            "ip_history": ip_history.get_history()[:10], # Return last 10 entries
             "proxy_config": {
                 "http_port": config.get("proxy", {}).get("http_port", 8080),
                 "socks_port": config.get("proxy", {}).get("socks_port", 1080),
                 "username": config.get("proxy", {}).get("username", "admin"),
-                "password": config.get("proxy", {}).get("password", "ChangeMe123"), # Included for editing
+                "password": config.get("proxy", {}).get("password", "ChangeMe123"),
                 "rotation_method": config.get("rotation", {}).get("method", "svc_data"),
                 "rotation_delay": config.get("rotation", {}).get("delay", 3),
                 "watchdog_enabled": config.get("watchdog", {}).get("enabled", True)
@@ -142,7 +149,9 @@ def rotate_ip(api_key: str = Depends(verify_api_key)):
     """Triggers IP rotation via root commands."""
     try:
         success, old_ip, new_ip = network_ctrl.rotate_ip()
+        device = network_ctrl.get_device_info()
         if success:
+            ip_history.add_entry(new_ip, device.get("operator", "Unknown"), "Manual")
             return {
                 "status": "success",
                 "message": "IP rotated successfully",
@@ -721,6 +730,17 @@ def serve_dashboard():
                 </div>
             </div>
 
+            <!-- IP History Log -->
+            <div class="card info-block">
+                <h3 style="font-size: 15px; font-weight: 600; margin-bottom: 4px; display: flex; align-items: center; gap: 6px;">
+                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 8v4l3 3"/><circle cx="12" cy="12" r="10"/></svg>
+                    IP Rotation History
+                </h3>
+                <div id="ip-history-list" style="display: flex; flex-direction: column; gap: 8px; max-height: 220px; overflow-y: auto;">
+                    <div style="font-size: 13px; color: var(--text-muted); text-align: center; padding: 10px;">No rotation history yet.</div>
+                </div>
+            </div>
+
             <!-- Action Panel -->
             <div class="actions">
                 <button id="btn-rotate" class="btn btn-primary" onclick="triggerRotate()">
@@ -872,7 +892,7 @@ def serve_dashboard():
                 document.getElementById('operator-display').innerText = data.device.operator;
                 document.getElementById('signal-display').innerText = data.device.signal_strength;
                 
-                const bat = data.device.battery_level + '%' + (data.device.battery_status !== 'Discharging' ? ` (${data.device.battery_status})` : '');
+                const bat = data.device.battery_level + '%' + (data.device.battery_status !== 'Discharging' && data.device.battery_status !== 'Unknown' ? ` (${data.device.battery_status})` : '');
                 document.getElementById('battery-display').innerText = bat;
                 
                 document.getElementById('uptime-display').innerText = formatUptime(data.uptime_seconds);
@@ -891,6 +911,25 @@ def serve_dashboard():
                 document.getElementById('http-port-display').innerText = `${host}:${data.proxy_config.http_port}`;
                 document.getElementById('socks-port-display').innerText = `${host}:${data.proxy_config.socks_port}`;
                 document.getElementById('auth-display').innerText = `${data.proxy_config.username}:${data.proxy_config.password}`;
+                
+                // Update IP history list
+                const historyContainer = document.getElementById('ip-history-list');
+                if (data.ip_history && data.ip_history.length > 0) {
+                    historyContainer.innerHTML = data.ip_history.map(item => `
+                        <div class="info-row" style="padding: 10px 14px; background: rgba(255, 255, 255, 0.015); border-radius: 12px; margin-bottom: 2px;">
+                            <div style="display: flex; flex-direction: column; gap: 2px; text-align: left;">
+                                <span style="font-size: 14px; font-weight: 600; color: #ffffff;" onclick="copyText(this)">${item.ip}</span>
+                                <span style="font-size: 11px; color: var(--text-muted);">${item.timestamp}</span>
+                            </div>
+                            <div style="display: flex; flex-direction: column; align-items: flex-end; gap: 2px;">
+                                <span style="font-size: 12px; font-weight: 600; color: var(--primary);">${item.source}</span>
+                                <span style="font-size: 11px; color: var(--text-muted);">${item.operator}</span>
+                            </div>
+                        </div>
+                    `).join('');
+                } else {
+                    historyContainer.innerHTML = '<div style="font-size: 13px; color: var(--text-muted); text-align: center; padding: 10px;">No rotation history yet.</div>';
+                }
                 
                 return true;
             } catch (err) {
@@ -936,7 +975,6 @@ def serve_dashboard():
                 if (response.ok && data.status === 'success') {
                     addLog("Success: " + data.message);
                     alert("Configuration saved and proxy restarted successfully!");
-                    // Switch back to status tab after saving
                     setTimeout(() => switchTab('status'), 1000);
                 } else {
                     addLog("Warning: " + (data.message || 'Unknown response'));
