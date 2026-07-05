@@ -1,0 +1,25 @@
+# Byte-compiled / optimized / DLL files
+__pycache__/
+*.py[cod]
+*$py.class
+
+# C extensions
+*.so
+
+# Operating system files
+.DS_Store
+Thumbs.db
+
+# Virtual environments
+venv/
+.venv/
+env/
+.env/
+ENV/
+
+# MobiProxy Specifics
+logs/
+proxy/3proxy
+tunnel/frpc
+config/3proxy.pid
+config/3proxy.log

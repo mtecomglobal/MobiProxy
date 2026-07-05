@@ -1,0 +1,32 @@
+# MobiProxy Configuration File
+
+# Proxy Settings
+proxy:
+  http_port: 8080        # Port for HTTP Proxy (Changeable)
+  socks_port: 1080       # Port for SOCKS5 Proxy (Changeable)
+  username: "admin"      # Username for proxy authentication
+  password: "ChangeMe123" # Password for proxy authentication
+
+# Agent Settings
+agent:
+  port: 8000             # Internal port for FastAPI Agent & Dashboard
+  api_key: "mobi-secret-key-123" # Security key to protect API endpoints
+
+# IP Rotation Settings
+rotation:
+  method: "svc_data"     # Methods: "svc_data" (default), "airplane_mode", "cmd_connectivity"
+  delay: 3               # Time in seconds to wait between turning off and on mobile data
+  check_ip_url: "https://ifconfig.me" # URL to check current public IP
+
+# Watchdog Settings (Auto-recovery)
+watchdog:
+  enabled: true
+  interval: 15           # Healthcheck interval in seconds
+  ping_target: "1.1.1.1" # Host to test internet connectivity
+
+# FRP Tunnel Settings (Remote connection)
+tunnel:
+  enabled: true
+  server_addr: "173.212.214.55" # Replace with your VPS IP address
+  server_port: 7000                 # FRP Server port on VPS
+  token: "vps-frp-token-123@123"        # Shared secret token with VPS frps
