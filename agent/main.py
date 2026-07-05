@@ -34,7 +34,8 @@ with open(config_path, "r", encoding="utf-8") as f:
     config = yaml.safe_load(f)
 
 # Instantiate core components
-proxy_mgr = ProxyManager(BASE_DIR)
+PROJECT_ROOT = os.path.dirname(BASE_DIR)
+proxy_mgr = ProxyManager(PROJECT_ROOT)
 network_ctrl = NetworkController(config)
 watchdog = WatchdogDaemon(config, proxy_mgr, network_ctrl)
 

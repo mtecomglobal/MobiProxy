@@ -34,8 +34,9 @@ pkg install -y git python clang make ndk-sysroot wget tar tmux termux-api
 
 # Step 3: Install Python libraries
 echo -e "\n${YELLOW}[3/6] Installing Python Libraries...${NC}"
-pip install --upgrade pip
-pip install fastapi uvicorn pyyaml pydantic
+# Note: Upgrading pip via pip is forbidden in Termux as it breaks python-pip package.
+# We pin pydantic to < 2.0.0 to avoid Rust/maturin compilation errors on Android.
+pip install "pydantic<2" fastapi uvicorn pyyaml
 
 # Step 4: Clone and compile 3proxy
 echo -e "\n${YELLOW}[4/6] Downloading & Compiling 3proxy...${NC}"
@@ -52,8 +53,8 @@ else
     cd "$TEMP_DIR/3proxy"
     
     echo "Compiling 3proxy..."
-    # Makefile.Linux is standard for Termux compilation
-    make -f Makefile.Linux
+    # We override PREFIX to prevent conflict with Termux's $PREFIX environment variable.
+    make -f Makefile.Linux PREFIX=3proxy_
     
     # Check where the binary was built
     if [ -f "bin/3proxy" ]; then
@@ -72,31 +73,35 @@ else
     rm -rf "$TEMP_DIR"
 fi
 
-# Step 5: Download FRP Client (frpc)
-echo -e "\n${YELLOW}[5/6] Downloading FRP Client (frpc)...${NC}"
+# Step 5: Download & Compile FRP Client (frpc) from source
+echo -e "\n${YELLOW}[5/6] Installing & Compiling FRP Client (frpc)...${NC}"
 TUNNEL_DIR="$BASE_DIR/tunnel"
 mkdir -p "$TUNNEL_DIR"
 
 if [ -f "$TUNNEL_DIR/frpc" ]; then
     echo -e "${GREEN}✔ frpc binary already exists.${NC}"
 else
-    FRP_VERSION="0.61.0"
-    FRP_TAR="frp_${FRP_VERSION}_linux_arm64.tar.gz"
-    FRP_URL="https://github.com/fatedier/frp/releases/download/v${FRP_VERSION}/${FRP_TAR}"
+    echo "Installing Golang for compilation..."
+    pkg install -y golang
     
-    echo "Downloading FRP v${FRP_VERSION} for Linux ARM64..."
-    wget -q --show-progress "$FRP_URL" -O "$TUNNEL_DIR/$FRP_TAR"
+    echo "Cloning and building frpc from source..."
+    TEMP_FRP_DIR=$(mktemp -d)
+    git clone https://github.com/fatedier/frp.git "$TEMP_FRP_DIR/frp"
+    cd "$TEMP_FRP_DIR/frp"
     
-    echo "Extracting FRP..."
-    tar -xzf "$TUNNEL_DIR/$FRP_TAR" -C "$TUNNEL_DIR"
+    # Create dummy dist folder to bypass Go embed Web UI build error
+    mkdir -p web/frpc/dist
+    touch web/frpc/dist/placeholder
     
-    # Copy frpc and cleanup
-    cp "$TUNNEL_DIR/frp_${FRP_VERSION}_linux_arm64/frpc" "$TUNNEL_DIR/frpc"
+    # Compile frpc natively (Go compiler on Android automatically generates PIE-compatible binaries)
+    go build -ldflags "-w -s" -o "$TUNNEL_DIR/frpc" ./cmd/frpc
     chmod +x "$TUNNEL_DIR/frpc"
     
-    rm -rf "$TUNNEL_DIR/frp_${FRP_VERSION}_linux_arm64"
-    rm -f "$TUNNEL_DIR/$FRP_TAR"
-    echo -e "${GREEN}✔ frpc downloaded and installed successfully!${NC}"
+    # Cleanup
+    cd "$BASE_DIR"
+    rm -rf "$TEMP_FRP_DIR"
+    
+    echo -e "${GREEN}✔ frpc compiled and installed successfully!${NC}"
 fi
 
 # Step 6: Setup Termux:Boot (Auto-start on boot)
