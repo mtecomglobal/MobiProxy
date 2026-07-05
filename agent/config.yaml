@@ -23,10 +23,3 @@ watchdog:
   enabled: true
   interval: 15           # Healthcheck interval in seconds
   ping_target: "1.1.1.1" # Host to test internet connectivity
-
-# FRP Tunnel Settings (Remote connection)
-tunnel:
-  enabled: true
-  server_addr: "173.212.214.55" # Replace with your VPS IP address
-  server_port: 7000                 # FRP Server port on VPS
-  token: "vps-frp-token-123@123"        # Shared secret token with VPS frps

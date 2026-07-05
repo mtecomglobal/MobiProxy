@@ -40,11 +40,10 @@ cd ~/mobileproxy
 bash installer/install.sh
 ```
 
-**Quá trình tự động của installer (Mất khoảng 2-3 phút):**
-* Tự động cài đặt các công cụ biên dịch (`clang`, `make`, `golang`, `tmux`...).
+**Quá trình tự động của installer (Mất khoảng 30-45 giây):**
+* Tự động cài đặt các công cụ cần thiết (`clang`, `make`, `tmux`...).
 * Tự động cài đặt thư viện Python (`FastAPI`, `Uvicorn`, `PyYAML`, `Pydantic v1` tránh lỗi biên dịch).
 * Tự động tải mã nguồn và biên dịch **3proxy** tương thích với thiết bị.
-* Tự động tải mã nguồn và biên dịch **frpc** dạng PIE tương thích hệ điều hành Android.
 * Tự động yêu cầu cấp quyền **Root (Magisk)** để thực hiện các lệnh bật/tắt mạng di động.
 * Tự động đăng ký dịch vụ khởi động cùng thiết bị thông qua **Termux:Boot**.
 

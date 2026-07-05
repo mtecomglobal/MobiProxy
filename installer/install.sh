@@ -73,40 +73,8 @@ else
     rm -rf "$TEMP_DIR"
 fi
 
-# Step 5: Download & Compile FRP Client (frpc) from source
-echo -e "\n${YELLOW}[5/6] Installing & Compiling FRP Client (frpc)...${NC}"
-TUNNEL_DIR="$BASE_DIR/tunnel"
-mkdir -p "$TUNNEL_DIR"
-
-if [ -f "$TUNNEL_DIR/frpc" ]; then
-    echo -e "${GREEN}✔ frpc binary already exists.${NC}"
-else
-    echo "Installing Golang for compilation..."
-    pkg install -y golang
-    
-    echo "Cloning and building frpc from source..."
-    TEMP_FRP_DIR=$(mktemp -d)
-    git clone https://github.com/fatedier/frp.git "$TEMP_FRP_DIR/frp"
-    cd "$TEMP_FRP_DIR/frp"
-    
-    # Create dummy dist folder to bypass Go embed Web UI build error
-    mkdir -p web/frpc/dist
-    touch web/frpc/dist/placeholder
-    
-    # Compile frpc natively (Go compiler on Android automatically generates PIE-compatible binaries)
-    # We include -checklinkname=0 to bypass stricter linkname checks in Go 1.23+ for Android
-    go build -ldflags "-checklinkname=0 -w -s" -o "$TUNNEL_DIR/frpc" ./cmd/frpc
-    chmod +x "$TUNNEL_DIR/frpc"
-    
-    # Cleanup
-    cd "$BASE_DIR"
-    rm -rf "$TEMP_FRP_DIR"
-    
-    echo -e "${GREEN}✔ frpc compiled and installed successfully!${NC}"
-fi
-
-# Step 6: Setup Termux:Boot (Auto-start on boot)
-echo -e "\n${YELLOW}[6/6] Setting up Termux:Boot Auto-Start...${NC}"
+# Step 5: Setup Termux:Boot (Auto-start on boot)
+echo -e "\n${YELLOW}[5/5] Setting up Termux:Boot Auto-Start...${NC}"
 BOOT_DIR="$HOME/.termux/boot"
 mkdir -p "$BOOT_DIR"
 
@@ -117,11 +85,8 @@ cat << 'EOF' > "$BOOT_SCRIPT"
 # Wait for system to settle
 sleep 15
 
-# Start tmux session for MobiProxy
-# Window 1: FastAPI Python Agent
-# Window 2: FRP Client Tunnel
+# Start tmux session for MobiProxy FastAPI Python Agent
 tmux new-session -d -s mobiproxy -n agent "python $HOME/mobileproxy/agent/main.py"
-tmux new-window -t mobiproxy:2 -n tunnel "$HOME/mobileproxy/tunnel/frpc -c $HOME/mobileproxy/tunnel/frpc.toml"
 EOF
 
 chmod +x "$BOOT_SCRIPT"
@@ -132,6 +97,5 @@ echo -e "${GREEN}       Installation Completed Successfully!    ${NC}"
 echo -e "${GREEN}===============================================${NC}"
 echo -e "To start the proxy system manually, run:"
 echo -e "  ${YELLOW}tmux new-session -d -s mobiproxy -n agent \"python $(pwd)/agent/main.py\"${NC}"
-echo -e "  ${YELLOW}tmux new-window -t mobiproxy:2 -n tunnel \"$(pwd)/tunnel/frpc -c $(pwd)/tunnel/frpc.toml\"${NC}"
 echo -e "\nYou can check status by running: ${YELLOW}tmux attach -t mobiproxy${NC}"
 echo -e "==============================================="
